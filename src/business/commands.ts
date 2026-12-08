@@ -3,6 +3,7 @@ import {checkCertificate,fileCertificate,instructBatch,recordIntake,releaseBatch
 import {issueClaim,placeDemand,release,reserve} from './claims.js';
 import {dispatchStatement,issueStatement,receiveStatement} from './settlement.js';
 import {addPayment,reversePayment} from './payments.js';
+import {disposeWeighScope,receiveWeighReceipt} from './weigh.js';
 import {fields,ref,requireValue} from '../core/input.js';
 
 export const commands={
@@ -21,7 +22,9 @@ export const commands={
   'dispatch-statement':dispatchStatement,
   'receive-statement':receiveStatement,
   'record-payment':addPayment,
-  'reverse-payment':reversePayment
+  'reverse-payment':reversePayment,
+  'receive-weigh-receipt':receiveWeighReceipt,
+  'dispose-weigh-scope':disposeWeighScope
 };
 
 export type Command=keyof typeof commands;

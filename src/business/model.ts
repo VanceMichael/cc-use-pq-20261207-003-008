@@ -1,9 +1,13 @@
 export const roles=['administrator','receiving','planner','reviewer','finance','client'] as const;
 export const pathways=['waste-oil','residue','synthetic'] as const;
 export const uses=['airline-program','freight-program'] as const;
+export const weighSources=['station','partner'] as const;
+export const weighVerdicts=['agreed','station','partner','arbitrated'] as const;
 export type Role=typeof roles[number];
 export type Pathway=typeof pathways[number];
 export type Use=typeof uses[number];
+export type WeighSource=typeof weighSources[number];
+export type WeighVerdict=typeof weighVerdicts[number];
 
 export interface Actor {
   id:string;
@@ -152,6 +156,97 @@ export interface PaymentAdjustment {
   registeredAt:string;
   by:string;
 }
+
+export interface WeighLine {
+  scope:string;
+  acceptedKg:number;
+  heldKg:number;
+  returnedKg:number;
+  note:string;
+}
+export interface WeighReceipt {
+  id:string;
+  source:WeighSource;
+  station:string;
+  trip:string;
+  sourceTicket:string;
+  credential:string;
+  day:string;
+  handoverAt:string;
+  receivedAt:string;
+  by:string;
+  correctionOf:string|null;
+  changeScopes:string[];
+  reason:string;
+  lines:WeighLine[];
+  contentHash:string;
+}
+export interface WeighRedelivery {
+  at:string;
+  by:string;
+}
+export interface WeighReceiptEntry {
+  receipt:WeighReceipt;
+  redeliveries:WeighRedelivery[];
+}
+export interface WeighClawback {
+  allocation:string;
+  batch:string;
+  kg:number;
+}
+export interface WeighPendingConfirmation {
+  id:string;
+  disposition:string;
+  station:string;
+  trip:string;
+  scope:string;
+  kg:number;
+  kind:'issued-claim'|'issued-statement'|'certificate-beyond-ruling';
+  batch:string|null;
+  certificate:string|null;
+  allocation:string|null;
+  claim:string|null;
+  statement:string|null;
+  customer:string|null;
+  cents:number|null;
+  note:string;
+}
+export interface WeighDisposition {
+  id:string;
+  station:string;
+  trip:string;
+  scope:string;
+  verdict:WeighVerdict;
+  acceptedKg:number;
+  heldKg:number;
+  returnedKg:number;
+  note:string;
+  by:string;
+  at:string;
+  evidence:string[];
+  conflictKg:number;
+  linkedIntake:string|null;
+  linkedBatch:string|null;
+  intakeId:string|null;
+  returnId:string|null;
+  clawbacks:WeighClawback[];
+  pending:WeighPendingConfirmation[];
+}
+export interface WeighReturn {
+  id:string;
+  disposition:string;
+  station:string;
+  trip:string;
+  scope:string;
+  batch:string|null;
+  intake:string|null;
+  kg:number;
+  reason:string;
+  recordedAt:string;
+  by:string;
+  evidence:string[];
+}
+
 export type Event=
  | {type:'station-added';value:Station}
  | {type:'agreement-added';value:Agreement}
@@ -163,12 +258,17 @@ export type Event=
  | {type:'demand-placed';value:Demand}
  | {type:'allocation-reserved';value:Allocation}
  | {type:'allocation-released';allocation:string;note:string}
+ | {type:'allocation-portion-released';allocation:string;batch:string;kg:number;reason:string;ref:string;station:string;trip:string}
  | {type:'claim-issued';value:Claim}
  | {type:'statement-issued';value:Statement}
  | {type:'statement-dispatched';statement:string;reference:string;at:string}
  | {type:'statement-received';statement:string;customer:string;code:string;at:string}
  | {type:'payment-recorded';value:Payment}
- | {type:'payment-reversed';value:PaymentAdjustment};
+ | {type:'payment-reversed';value:PaymentAdjustment}
+ | {type:'weigh-receipt-received';value:WeighReceipt}
+ | {type:'weigh-receipt-redelivered';receipt:string;station:string;trip:string;at:string;by:string}
+ | {type:'weigh-disposition-made';value:WeighDisposition}
+ | {type:'weigh-return-recorded';value:WeighReturn};
 
 export interface BatchEntry {
   batch:Batch;
@@ -203,6 +303,9 @@ export interface State {
   statements:Map<string,StatementEntry>;
   payments:Map<string,Payment>;
   paymentAdjustments:Map<string,PaymentAdjustment>;
+  weighReceipts:Map<string,WeighReceiptEntry>;
+  weighDispositions:Map<string,WeighDisposition>;
+  weighReturns:Map<string,WeighReturn>;
 }
 export interface Context {
   actor:Actor;

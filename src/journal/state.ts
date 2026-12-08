@@ -12,7 +12,10 @@ export function empty():State{
     claims:new Map(),
     statements:new Map(),
     payments:new Map(),
-    paymentAdjustments:new Map()
+    paymentAdjustments:new Map(),
+    weighReceipts:new Map(),
+    weighDispositions:new Map(),
+    weighReturns:new Map()
   };
 }
 
@@ -69,6 +72,18 @@ export function replay(state:State,event:Event,actor:string){
       present(state.allocations,event.allocation).releasedNote=event.note;
       break;
     }
+    case 'allocation-portion-released': {
+      const entry=present(state.allocations,event.allocation);
+      const item=entry.allocation.items.find(line=>line.batch===event.batch);
+      requireValue(item!==undefined&&event.kg>0&&event.kg<=item.kg,
+        'allocation-portion','部分释放的占用明细不足',500);
+      item.kg-=event.kg;
+      entry.allocation.kg-=event.kg;
+      if (item.kg===0){
+        entry.allocation.items=entry.allocation.items.filter(line=>line!==item);
+      }
+      break;
+    }
     case 'claim-issued': {
       const {value}=event;
       present(state.allocations,value.allocation).claim=value.id;
@@ -99,6 +114,23 @@ export function replay(state:State,event:Event,actor:string){
     }
     case 'payment-reversed': {
       state.paymentAdjustments.set(event.value.id,event.value);
+      break;
+    }
+    case 'weigh-receipt-received': {
+      state.weighReceipts.set(event.value.id,{receipt:event.value,redeliveries:[]});
+      break;
+    }
+    case 'weigh-receipt-redelivered': {
+      const entry=present(state.weighReceipts,event.receipt);
+      entry.redeliveries.push({at:event.at,by:event.by});
+      break;
+    }
+    case 'weigh-disposition-made': {
+      state.weighDispositions.set(event.value.id,event.value);
+      break;
+    }
+    case 'weigh-return-recorded': {
+      state.weighReturns.set(event.value.id,event.value);
       break;
     }
     default: {

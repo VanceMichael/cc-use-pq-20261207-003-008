@@ -13,6 +13,7 @@ import {packet} from '../report/evidence-packet.js';
 import {supplyGap} from '../report/supply-gap.js';
 import {dispatchBoard} from '../report/dispatch-board.js';
 import {receivingTrace} from '../report/receiving-trace.js';
+import {weighBoard,weighFinanceChecklist,weighReceiptView,weighTripView} from '../report/weigh-desk.js';
 import {timeline,type JournalLine} from '../report/timeline.js';
 import {parameter,queryKeys} from './transport.js';
 
@@ -57,6 +58,22 @@ export function query(state:State,user:Actor,parts:string[],url:URL,history:Jour
     requireValue(from<=through,'receiving-range','结束日期早于起始日期');
     const ticket=url.searchParams.has('ticket')?label(parameter(url,'ticket'),'磅单'):undefined;
     return receivingTrace(state,user,ref(arg,'站点'),from,through,ticket);
+  }
+  if (parts.length===3&&kind==='weigh-receipts'){
+    queryKeys(url,[]);
+    return weighReceiptView(state,user,ref(arg,'回执编号'),history);
+  }
+  if (parts.length===3&&kind==='weigh-board'){
+    queryKeys(url,['month']);
+    return weighBoard(state,user,ref(arg,'站点'),period(parameter(url,'month')));
+  }
+  if (parts.length===3&&kind==='weigh-finance'){
+    queryKeys(url,['month']);
+    return weighFinanceChecklist(state,user,ref(arg,'站点'),period(parameter(url,'month')));
+  }
+  if (parts.length===4&&kind==='weigh-trips'){
+    queryKeys(url,[]);
+    return weighTripView(state,user,ref(arg,'站点'),ref(extra,'车次'),history);
   }
   if (parts.length===4&&kind==='timeline'){
     queryKeys(url,['after']);

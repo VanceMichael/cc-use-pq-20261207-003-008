@@ -94,6 +94,13 @@ export function isoTime(raw:unknown){
   return value;
 }
 
+export function moment(raw:unknown,field:string){
+  const value=pattern(raw,/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/,'时刻：'+field);
+  const date=new Date(value);
+  requireValue(Number.isFinite(date.valueOf()),'date','时刻不存在：'+field);
+  return date.toISOString();
+}
+
 export function ordered(a:string,b:string){
   return a<b?-1:a>b?1:0;
 }

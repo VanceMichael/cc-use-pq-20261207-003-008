@@ -2,7 +2,7 @@ import {permissions} from '../business/directory.js';
 import type {Actor,Event,State} from '../business/model.js';
 import {ordered,present,requireValue,selected} from '../core/input.js';
 
-export const subjects=['batch','demand','claim','statement'] as const;
+export const subjects=['batch','demand','claim','statement','weigh-trip'] as const;
 export type Subject=typeof subjects[number];
 
 export interface JournalLine {
@@ -21,6 +21,7 @@ interface Links {
   claim:Set<string>;
   statement:Set<string>;
   payment:Set<string>;
+  weighTrip:Set<string>;
 }
 
 function links():Links{
@@ -31,7 +32,8 @@ function links():Links{
     allocation:new Set(),
     claim:new Set(),
     statement:new Set(),
-    payment:new Set()
+    payment:new Set(),
+    weighTrip:new Set()
   };
 }
 
@@ -94,9 +96,26 @@ function target(state:State,subject:Subject,id:string){
     station:present(state.statements,id).statement.station,
     chain:fromStatement(state,id)
   };
+  if (subject==='weigh-trip'){
+    const chain=fromWeighTrip(state,id);
+    const receipt=[...state.weighReceipts.values()].find(e=>e.receipt.trip===id);
+    requireValue(receipt,'weigh-trip','找不到该车次的磅单回执',404);
+    return {station:receipt.receipt.station,chain};
+  }
   const chain=links();
   addClaim(state,chain,id);
   return {station:present(state.claims,id).station,chain};
+}
+
+function fromWeighTrip(state:State,id:string){
+  const chain=links();
+  chain.weighTrip.add(id);
+  for (const disposition of state.weighDispositions.values()){
+    if (disposition.trip!==id) continue;
+    if (disposition.linkedBatch) chain.batch.add(disposition.linkedBatch);
+    for (const claw of disposition.clawbacks) chain.allocation.add(claw.allocation);
+  }
+  return chain;
 }
 
 function match(chain:Links,event:Event){
@@ -115,6 +134,12 @@ function match(chain:Links,event:Event){
     case 'statement-received': return chain.statement.has(event.statement);
     case 'payment-recorded': return chain.payment.has(event.value.id);
     case 'payment-reversed': return chain.payment.has(event.value.payment);
+    case 'weigh-receipt-received': return chain.weighTrip.has(event.value.trip);
+    case 'weigh-receipt-redelivered': return chain.weighTrip.has(event.trip);
+    case 'weigh-disposition-made': return chain.weighTrip.has(event.value.trip);
+    case 'weigh-return-recorded': return chain.weighTrip.has(event.value.trip);
+    case 'allocation-portion-released':
+      return chain.allocation.has(event.allocation)||chain.weighTrip.has(event.trip);
     default: return false;
   }
 }
